@@ -461,7 +461,7 @@ textarea:focus{border-color:var(--green)!important;}
     <div style="font-size:3rem;margin-bottom:10px;">🎲</div>
     <div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:#eef4f0;letter-spacing:0.1em;">MEGA SIC BAC</div>
     <div style="font-size:0.6rem;color:#4a5e58;letter-spacing:0.2em;margin-top:4px;">PRO · ACESSO PRIVADO</div>
-    <div style="font-size:0.5rem;color:#00e676;letter-spacing:0.15em;margin-top:6px;font-family:var(--font-mono);">v10-157</div>
+    <div style="font-size:0.5rem;color:#00e676;letter-spacing:0.15em;margin-top:6px;font-family:var(--font-mono);">v10-159</div>
   </div>
 
   <!-- Display PIN -->
@@ -625,6 +625,21 @@ textarea:focus{border-color:var(--green)!important;}
       <div><div class="ct" style="color:var(--green);">Boletim de Amanhã</div><div class="cs">Horas esperadas fortes e estáveis para o dia seguinte</div></div>
     </div>
     <div id="dash-boletim-amanha-conteudo" style="padding:10px;font-size:0.46rem;color:var(--dim2);">A carregar...</div>
+  </div>
+
+  <!-- PERSONALIDADE DO DIA -->
+  <div class="card" id="sec-perfil-dia" data-essencial="1" style="margin-bottom:10px;border-color:#0a2a3a;">
+    <div class="ch">
+      <div class="ci" style="background:#0a1a24;">🎭</div>
+      <div><div class="ct">Personalidade do Dia</div><div class="cs">Como o dia está a correr vs o teu normal (8 semanas) — e perfil de 2 horas à escolha</div></div>
+    </div>
+    <div id="perfil-dia-conteudo" style="padding:10px;font-size:0.46rem;color:var(--dim2);">A carregar...</div>
+    <div style="padding:0 10px 6px;display:flex;gap:8px;align-items:center;font-size:0.46rem;color:var(--dim2);">
+      <span>Horas:</span>
+      <select id="perfil-hora-0" onchange="setPerfilHora(0,this.value)" style="background:#0a0d0a;color:#e5e7eb;border:1px solid #ffffff22;border-radius:6px;padding:4px 6px;font-size:0.5rem;"><option value="0">00h</option><option value="1">01h</option><option value="2">02h</option><option value="3">03h</option><option value="4">04h</option><option value="5">05h</option><option value="6">06h</option><option value="7">07h</option><option value="8">08h</option><option value="9">09h</option><option value="10">10h</option><option value="11">11h</option><option value="12">12h</option><option value="13">13h</option><option value="14">14h</option><option value="15">15h</option><option value="16">16h</option><option value="17">17h</option><option value="18">18h</option><option value="19">19h</option><option value="20">20h</option><option value="21">21h</option><option value="22">22h</option><option value="23">23h</option></select>
+      <select id="perfil-hora-1" onchange="setPerfilHora(1,this.value)" style="background:#0a0d0a;color:#e5e7eb;border:1px solid #ffffff22;border-radius:6px;padding:4px 6px;font-size:0.5rem;"><option value="0">00h</option><option value="1">01h</option><option value="2">02h</option><option value="3">03h</option><option value="4">04h</option><option value="5">05h</option><option value="6">06h</option><option value="7">07h</option><option value="8">08h</option><option value="9">09h</option><option value="10">10h</option><option value="11">11h</option><option value="12">12h</option><option value="13">13h</option><option value="14">14h</option><option value="15">15h</option><option value="16">16h</option><option value="17">17h</option><option value="18">18h</option><option value="19">19h</option><option value="20">20h</option><option value="21">21h</option><option value="22">22h</option><option value="23">23h</option></select>
+    </div>
+    <div id="perfil-horas-conteudo" style="padding:0 10px 10px;font-size:0.46rem;color:var(--dim2);"></div>
   </div>
 
   <!-- BOLETIM DO DIA -->
@@ -7636,7 +7651,16 @@ function renderCurvaProbabilidadeQuadra(){
 //  HELPER PARTILHADO: estatísticas de padrão
 //  (usado por Distância, Confiança e Situação do Momento)
 // ══════════════════════════════════════════════
+const _padraoStatsCache = new WeakMap();
 function calcPadraoStats(arr){
+  const k = arr.length+'|'+(arr[0]?arr[0].ts+'|'+arr[0].hora:'')+'|'+nowMin();
+  const c = _padraoStatsCache.get(arr);
+  if(c && c.k===k) return c.v;
+  const v = _calcPadraoStatsRaw(arr);
+  _padraoStatsCache.set(arr,{k:k,v:v});
+  return v;
+}
+function _calcPadraoStatsRaw(arr){
   const n = arr.length;
   const validos = arr.filter(function(t){ return t.interval>0 && t.interval<500; });
   const ivs = validos.map(function(t){return t.interval;});
@@ -8669,6 +8693,7 @@ function renderDashboard(){
   safeRun(renderConfiancaDia,'renderConfiancaDia');
   safeRun(renderProximaHoraForte,'renderProximaHoraForte');
   safeRun(renderProximaHoraForteTriplo,'renderProximaHoraForteTriplo');
+  safeRun(renderPerfilDia,'renderPerfilDia');
   safeRun(renderBoletimDia,'renderBoletimDia');
   safeRun(renderBoletimSemana,'renderBoletimSemana');
   safeRun(renderBoletimMes,'renderBoletimMes');
@@ -12651,8 +12676,12 @@ function safeRun(fn, name){
   try {
     localStorage.setItem('pro_debug_etapa', name);
     fn();
-    localStorage.removeItem('pro_debug_etapa');
-  } catch(e) { console.error('Erro em '+name+':', e); }
+  } catch(e) {
+    console.error('Erro em '+name+':', e);
+    try{ localStorage.setItem('pro_debug_erro', name+': '+((e&&e.message)||e)); }catch(_){}
+  } finally {
+    try{ localStorage.removeItem('pro_debug_etapa'); }catch(_){}
+  }
 }
 
 // =====================================
@@ -14000,6 +14029,129 @@ function _sparklineNotas(hist){
     bars += '<rect x="'+(i*(w+gap))+'" y="'+(28-alt)+'" width="'+w+'" height="'+alt+'" rx="1" fill="'+cor+'"></rect>';
   });
   return '<svg viewBox="0 0 '+totalW+' 30" style="width:100%;height:30px;margin-top:6px;">'+bars+'</svg>';
+}
+
+
+// ═══ PERSONALIDADE DO DIA ═══════════════════════════════════════════════════
+// Descreve COMO o dia está a correr (ritmo, volume, secas, rajadas) vs o normal das últimas
+// 8 semanas, comparando só até à hora do último registo de hoje (para não penalizar o atraso
+// de importação). Não prevê o próximo resultado. Resultado em cache (_cacheGet, 5min).
+const _PERFIL_JANELA_DIAS = 56;
+function _pfDiaKey(d){ return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(); }
+function _pfMin(e){ const p=e.hora.split(':'); return parseInt(p[0])*60+parseInt(p[1]); }
+function _pfMediana(a){ if(!a.length) return null; const s=a.slice().sort(function(x,y){return x-y;}); const m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+function _pfMedia(a){ return a.length? a.reduce(function(x,y){return x+y;},0)/a.length : null; }
+function _pfCV(a){ if(a.length<5) return null; const m=_pfMedia(a); if(!m) return null; const v=a.reduce(function(x,y){return x+(y-m)*(y-m);},0)/a.length; return Math.sqrt(v)/m; }
+function _pfGaps(evs){ // evs ordenados por ts → intervalos em min (<60, ignora pausas de sessão)
+  const g=[]; for(let i=1;i<evs.length;i++){ const d=(evs[i].ts-evs[i-1].ts)/60000; if(d>0.2 && d<60) g.push(d); } return g;
+}
+function _pfPorDia(arr){
+  const limite=Date.now()-_PERFIL_JANELA_DIAS*864e5, out={};
+  arr.forEach(function(e){
+    if(!e.ts||!e.hora||(e.imported&&!e.registadoEm)||e.ts<limite) return;
+    const k=_pfDiaKey(new Date(e.ts)); (out[k]=out[k]||[]).push({m:_pfMin(e),h:parseInt(e.hora),ts:e.ts});
+  });
+  Object.keys(out).forEach(function(k){ out[k].sort(function(a,b){return a.ts-b.ts;}); });
+  return out;
+}
+function _pfComparar(v,ref,tol){ if(v===null||ref===null||!ref) return 0; const r=v/ref; return r>=1+tol?1:(r<=1-tol?-1:0); }
+function calcPerfilDia(){
+  const hojeKey=_pfDiaKey(new Date());
+  const porDia=_pfPorDia(S.triplos);
+  const hoje=porDia[hojeKey]||[];
+  if(hoje.length<15) return {ok:false,motivo:'Hoje só há '+hoje.length+' triplos registados — preciso de 15+ para descrever o dia.'};
+  const corte=Math.max.apply(null,hoje.map(function(x){return x.m;}));
+  const dias=Object.keys(porDia).filter(function(k){ return k!==hojeKey && porDia[k].length>=15; });
+  if(dias.length<7) return {ok:false,motivo:'Só há '+dias.length+' dias de referência — preciso de 7+.'};
+  const contagens=[], gapsTodos=[], maxGaps=[], cvs=[];
+  dias.forEach(function(k){
+    const ev=porDia[k].filter(function(x){return x.m<=corte;}); contagens.push(ev.length);
+    const g=_pfGaps(ev); gapsTodos.push.apply(gapsTodos,g);
+    if(g.length) maxGaps.push(Math.max.apply(null,g));
+    const cv=_pfCV(g); if(cv!==null) cvs.push(cv);
+  });
+  const gh=_pfGaps(hoje), cvH=_pfCV(gh);
+  const R={ ok:true, dias:dias.length, corte:corte,
+    n:hoje.length, nRef:_pfMedia(contagens),
+    medG:_pfMediana(gh), medRef:_pfMediana(gapsTodos),
+    maxG:gh.length?Math.max.apply(null,gh):null, maxRef:_pfMedia(maxGaps),
+    cv:cvH, cvRef:_pfMedia(cvs) };
+  R.cmpVol=_pfComparar(R.n,R.nRef,0.15);
+  R.cmpRitmo=-_pfComparar(R.medG,R.medRef,0.15);   // intervalo menor = ritmo mais rápido
+  R.cmpSeca=_pfComparar(R.maxG,R.maxRef,0.20);
+  R.cmpRaj=_pfComparar(R.cv,R.cvRef,0.15);
+  return R;
+}
+function calcPerfilHora(h){
+  const hojeKey=_pfDiaKey(new Date());
+  const pT=_pfPorDia(S.triplos), pQ=_pfPorDia(S.quadras);
+  const dias=Object.keys(pT).filter(function(k){ return k!==hojeKey && pT[k].length>=15; });
+  if(dias.length<7) return {ok:false};
+  let tot=0, comT=0, totQ=0, comQ=0; const gaps=[];
+  dias.forEach(function(k){
+    const t=pT[k].filter(function(x){return x.h===h;}); tot+=t.length; if(t.length) comT++;
+    gaps.push.apply(gaps,_pfGaps(t));
+    const q=(pQ[k]||[]).filter(function(x){return x.h===h;}); totQ+=q.length; if(q.length) comQ++;
+  });
+  const hojeT=(pT[hojeKey]||[]).filter(function(x){return x.h===h;}).length;
+  const hojeQ=(pQ[hojeKey]||[]).filter(function(x){return x.h===h;}).length;
+  const agora=new Date().getHours();
+  return { ok:true, dias:dias.length, mT:tot/dias.length, mQ:totQ/dias.length,
+    pctT:Math.round(comT/dias.length*100), pctQ:Math.round(comQ/dias.length*100),
+    medG:_pfMediana(gaps), hojeT:hojeT, hojeQ:hojeQ, jaPassou:(h<=agora) };
+}
+function _pfHoras(){
+  let h=null; try{ h=JSON.parse(localStorage.getItem('pro_perfil_horas')||'null'); }catch(e){}
+  if(!h||h.length!==2){ const a=new Date().getHours(); h=[a,(a+1)%24]; }
+  return h;
+}
+function setPerfilHora(i,v){
+  const h=_pfHoras(); h[i]=parseInt(v); try{ localStorage.setItem('pro_perfil_horas',JSON.stringify(h)); }catch(e){}
+  renderPerfilDia();
+}
+let _pfSelectsInit=false;
+function renderPerfilDia(){
+  const el=document.getElementById('perfil-dia-conteudo'), elH=document.getElementById('perfil-horas-conteudo');
+  if(!el||!elH) return;
+  const horas=_pfHoras();
+  if(!_pfSelectsInit){
+    const s0=document.getElementById('perfil-hora-0'), s1=document.getElementById('perfil-hora-1');
+    if(s0) s0.value=String(horas[0]); if(s1) s1.value=String(horas[1]); _pfSelectsInit=true;
+  }
+  const hojeKey=_pfDiaKey(new Date());
+  const ult=S.triplos.length?S.triplos[0].ts:0;
+  const P=_cacheGet('perfilDia_'+S.triplos.length+'_'+ult+'_'+hojeKey, calcPerfilDia);
+  const seta=function(c,mais,menos,igual){ return c>0?mais:(c<0?menos:igual); };
+  if(!P.ok){
+    el.innerHTML='<div class="empty" style="font-size:0.46rem;">📭 '+P.motivo+'</div>';
+  } else {
+    const ritmo=seta(P.cmpRitmo,'⚡ rápido','🐢 lento','⚖️ normal');
+    const raj=seta(P.cmpRaj,'em rajadas','regular','com a cadência habitual');
+    const corte=String(Math.floor(P.corte/60)).padStart(2,'0')+':'+String(P.corte%60).padStart(2,'0');
+    const f1=function(x){ return x===null?'—':x.toFixed(1); };
+    el.innerHTML=
+      '<div style="font-size:0.62rem;font-weight:700;color:var(--green);margin-bottom:6px;">Hoje: dia '+ritmo+', '+raj+'</div>'+
+      '<div style="line-height:1.7;">'+
+      '📦 Volume: <b>'+P.n+'</b> triplos '+seta(P.cmpVol,'(acima do normal','(abaixo do normal','(dentro do normal')+' — habitual até às '+corte+': '+f1(P.nRef)+')<br>'+
+      '⏱ Intervalo típico: <b>'+f1(P.medG)+' min</b> (habitual '+f1(P.medRef)+')<br>'+
+      '🏜 Maior espera hoje: <b>'+f1(P.maxG)+' min</b> '+seta(P.cmpSeca,'(secas acima do normal','(secas abaixo do normal','(secas normais')+', habitual '+f1(P.maxRef)+')'+
+      '</div>'+
+      '<div style="margin-top:6px;color:var(--dim2);">Comparado com '+P.dias+' dias, só até às '+corte+' (último registo de hoje). Descreve o que já saiu — não prevê o próximo.</div>';
+  }
+  let html='';
+  horas.forEach(function(h){
+    const H=_cacheGet('perfilHora_'+h+'_'+S.triplos.length+'_'+S.quadras.length+'_'+hojeKey, function(){ return calcPerfilHora(h); });
+    const tt=String(h).padStart(2,'0')+'h';
+    if(!H.ok){ html+='<div style="margin-top:6px;"><b>'+tt+'</b>: poucos dias de referência.</div>'; return; }
+    const aviso=H.pctT<60?' <span style="color:#fbbf24;">⚠️ só '+H.pctT+'% dos dias têm registos nesta hora (possível lacuna de registo)</span>':'';
+    html+='<div style="margin-top:8px;padding:6px 8px;border:1px solid #ffffff14;border-radius:8px;line-height:1.7;">'+
+      '<b style="color:var(--green);">'+tt+'</b> <span style="opacity:.7">('+H.dias+' dias)</span>'+aviso+'<br>'+
+      'Triplos: média <b>'+H.mT.toFixed(1)+'</b>/dia · intervalo típico '+(H.medG===null?'—':H.medG.toFixed(1)+' min')+'<br>'+
+      'Quadras: média <b>'+H.mQ.toFixed(2)+'</b>/dia · saiu em '+H.pctQ+'% dos dias<br>'+
+      (H.jaPassou?'Hoje nesta hora: <b>'+H.hojeT+'</b> triplos, <b>'+H.hojeQ+'</b> quadras':'<span style="opacity:.7">Esta hora ainda não chegou hoje</span>')+
+      '</div>';
+  });
+  elH.innerHTML=html;
 }
 
 function renderBoletimDia(){
@@ -18320,8 +18472,14 @@ function verificacoesLeves(){
 setInterval(()=>{
   const ativa = id => { const p = document.getElementById(id); return p && p.classList.contains('active'); };
   if(ativa('page-dashboard')) safeRun(renderDashboard,'renderDashboard');
-  if(ativa('page-triplos')) safeRun(renderTriplos,'renderTriplos');
-  if(ativa('page-quadras')) safeRun(renderQuadras,'renderQuadras');
+  if(ativa('page-triplos')){
+    const sg = S.triplos.length+'|'+(S.triplos[0]?S.triplos[0].ts:'')+'|'+nowMin();
+    if(sg!==window._sigPagT){ window._sigPagT=sg; safeRun(renderTriplos,'renderTriplos'); }
+  }
+  if(ativa('page-quadras')){
+    const sg = S.quadras.length+'|'+(S.quadras[0]?S.quadras[0].ts:'')+'|'+nowMin();
+    if(sg!==window._sigPagQ){ window._sigPagQ=sg; safeRun(renderQuadras,'renderQuadras'); }
+  }
   // A aba Análise já calcula tudo ao abrir (ver goPage/_renderAbaPesadaSeNecessario,
   // feito em lotes faseados) — não voltamos a recalcular tudo aqui a cada 5s,
   // porque isso era o que estava a travar o telemóvel passado algum tempo na aba.
